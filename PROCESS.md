@@ -31,8 +31,9 @@
 
 ### Pha 2 — Docker, Docker Compose, nginx & Tuần 2
 - [x] Viết `backend/Dockerfile`, `frontend/Dockerfile` (multi-stage), `frontend/nginx.conf`, `compose.yaml` và `.dockerignore`.
-- [ ] Kiểm chứng chạy 1 lệnh `docker compose up --build`, xác nhận `healthy`, chỉ mở cổng `8080:80` và kiểm thử giới hạn `--memory=512m`.
-- [ ] Bắt gói trên bridge Docker (`br-<id>`) với ảnh `<MSSV>_test.jpg`, lọc thành `network/week2.pcapng` và hoàn thiện `NETWORK.md` Phần Tuần 2 (5 câu hỏi mạng).
+- [x] Chạy thành công `docker compose up --build -d`: `yolo-backend` (`172.18.0.2`, `healthy`, không mở cổng ra host), `yolo-frontend` (`172.18.0.3`, chỉ mở `8080:80`); kiểm chứng Same-Origin trên `http://localhost:8080` (`sec-fetch-site: same-origin`, `server: nginx/1.27.5`, `0` lỗi CORS, `117.45 ms`).
+- [x] Bắt và lọc sạch `network/week2.pcapng` (`503 KB`, 45 gói TCP/HTTP mang ảnh `20233723_test.jpg`) trên bridge `br-7ac1becc0e8c`; hoàn thiện Câu 1, 2, 3, 4a, 5 Tuần 2 trong `NETWORK.md`.
+- [ ] Chạy nốt `tmp/run_phase2_part2.sh` (~10s) để ghi nhận số liệu kiểm thử RAM `--memory=512m` và thí nghiệm `127.0.0.1` (`ss -ltnp`) cho Câu 4b Tuần 2.
 
 ### Pha 3 — Triển khai Cloud Render, Tuần 3 & Hoàn thiện nộp bài
 - [ ] Triển khai Backend (Render Web Service Docker) và Frontend (Render Static Site) từ nhánh `main`.

@@ -36,6 +36,7 @@ Dự án thuộc học phần <span style="color:#3b82f6">Mạng máy tính</spa
 - <span style="color:#3b82f6">Python hệ thống Ubuntu 26.04 là 3.14:</span> Dùng `uv` tạo venv `Python 3.11` cho `backend/.venv` (và `python:3.11-slim` trong Docker) để có đủ wheel biên dịch sẵn cho `torch`, `ultralytics` và `opencv-python-headless`.
 - <span style="color:#3b82f6">Giới hạn 512 MB RAM của Render Free:</span> Dùng `PyTorch CPU-only`, tải sẵn `yolo11n.pt` vào Docker image, chạy 1 worker `uvicorn`, đặt `torch.set_num_threads(1)` và kiểm thử container với `--memory=512m` ngay từ Pha 2.
 - <span style="color:#3b82f6">Xung đột OpenCV của Ultralytics trong Docker:</span> `ultralytics` kéo theo `opencv-python` (nặng 75 MB, phụ thuộc X11/GL); cần `pip uninstall -y opencv-python` rồi giữ duy nhất `opencv-python-headless` trong `backend/Dockerfile`.
+- <span style="color:#3b82f6">Ubuntu AppArmor chặn `tshark`/`tcpdump` trên `/run/media/...`:</span> Luôn ghi và lọc file `.pcapng` trong `/tmp/` rồi `cp` sang `network/` thay vì truyền trực tiếp đường dẫn dưới `/run/media/...` cho `tshark`.
 
 ## 4. Kỹ năng nội bộ (`.agents/skills/`)
 
