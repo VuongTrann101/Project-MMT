@@ -178,22 +178,157 @@ Từ output thật của `POST /api/detect/video` trên máy cục bộ với vi
 
 ## Phần Tuần 2 — Docker Bridge, Subnet Private, DNS nội bộ, NAT/PAT & `week2.pcapng`
 
-> *(Đang chờ chạy kịch bản kiểm chứng Docker & bắt gói `sudo bash tmp/run_phase2_evidence.sh` để điền toàn bộ output thật và phân tích gói tin `network/week2.pcapng`.)*
-
 ### Câu 1. `docker network inspect` — Subnet, Gateway, IP Private
-- *Chờ output thật từ `docker network inspect`.*
+
+#### Bằng chứng thực nghiệm (`docker network inspect projectmmt_yolo-net`)
+```json
+{
+  "Name": "projectmmt_yolo-net",
+  "Id": "7ac1becc0e8c75fe2ee990eef1d62fac9adaca4820462b6c4ca67b503b626cd4",
+  "Driver": "bridge",
+  "IPAM": {
+    "Config": [
+      {
+        "Subnet": "172.18.0.0/16",
+        "Gateway": "172.18.0.1"
+      }
+    ]
+  },
+  "Containers": {
+    "yolo-backend": { "IPv4Address": "172.18.0.2/16", "MacAddress": "b6:bf:3c:13:01:e6" },
+    "yolo-frontend": { "IPv4Address": "172.18.0.3/16", "MacAddress": "a2:6b:f1:55:78:f0" }
+  }
+}
+```
+
+#### Phân tích chi tiết
+- **Bridge interface trên host:** `br-7ac1becc0e8c` (12 ký tự đầu của Network ID).
+- **Subnet:** `172.18.0.0/16` · **Gateway:** `172.18.0.1`.
+- **Địa chỉ IP từng container:** `yolo-backend` = `172.18.0.2/16`, `yolo-frontend` = `172.18.0.3/16`.
+- **Dải địa chỉ private:** Subnet `172.18.0.0/16` thuộc khối địa chỉ private lớp B theo **RFC 1918 (`172.16.0.0/12`, từ `172.16.0.0` đến `172.31.255.255`)**.
+- **Vì sao hai máy tính khác nhau có thể dùng trùng dải `172.18.0.2` mà không xung đột?**
+  Địa chỉ private RFC 1918 chỉ có phạm vi cục bộ bên trong mạng bridge riêng của từng máy host và **không được định tuyến trực tiếp trên Internet công cộng**. Khi container đi ra ngoài, Docker dùng luật **MASQUERADE (SNAT)** đổi địa chỉ nguồn sang IP của máy host; khi bên ngoài gọi vào, chỉ đi qua cổng đã publish trên host (`8080`) rồi mới được **DNAT** vào container. Do đó hai máy host khác nhau hoàn toàn tách biệt về miền định tuyến L2/L3.
+
+---
 
 ### Câu 2. Phân giải DNS nội bộ Docker (`getent hosts backend`, `/etc/resolv.conf`) và lỗi `localhost:8000`
-- *Chờ output thật từ container `yolo-frontend`.*
+
+#### Bằng chứng thực nghiệm bên trong container `yolo-frontend`
+```text
+$ docker exec yolo-frontend cat /etc/resolv.conf
+nameserver 127.0.0.11
+search .
+options edns0 trust-ad ndots:0
+
+$ docker exec yolo-frontend getent hosts backend
+172.18.0.2        backend  backend
+
+$ docker exec yolo-frontend wget -qO- -T 3 http://localhost:8000/health
+wget: can't connect to remote host: Connection refused
+```
+
+#### Phân tích chi tiết
+- **Kết quả phân giải:** Tên service `backend` được phân giải thành IP **`172.18.0.2`** bởi **Docker Embedded DNS Server lắng nghe tại `127.0.0.11`** (ghi trong `/etc/resolv.conf`). Docker tự động đăng ký tên service định nghĩa trong `compose.yaml` (`backend`, `frontend`) vào DNS nội bộ này trên mạng bridge do người dùng tạo (`projectmmt_yolo-net`).
+- **Vì sao gọi `http://localhost:8000` từ bên trong container `yolo-frontend` lại thất bại?**
+  Mỗi container chạy trong một **Linux Network Namespace riêng biệt** có giao diện loopback `lo` (`127.0.0.1`) độc lập. Trong container `yolo-frontend`, `localhost` trỏ về **chính container `yolo-frontend`**, nơi chỉ có `nginx` đang lắng nghe cổng `80` (không có tiến trình nào lắng nghe cổng `8000`), nên nhân Linux trả ngay `TCP RST` (`Connection refused`). Muốn gọi backend phải dùng tên service `http://backend:8000`.
+
+---
 
 ### Câu 3. Vị trí thực thi React JS và vai trò reverse proxy `nginx` làm mất lỗi CORS
-- *Chờ ghép kèm ảnh/log kiểm chứng cùng origin qua `http://localhost:8080`.*
+
+- **Code React chạy ở đâu?**
+  Code React (HTML/CSS/JS sau khi build bằng Vite) chỉ được lưu tĩnh trong `/usr/share/nginx/html` của container `yolo-frontend` để gửi xuống mạng, còn **nơi thực thi mã JavaScript (`fetch()`) là trình duyệt web trên máy người dùng**, không phải bên trong container `yolo-frontend`.
+- **Vì sao cần `nginx` chuyển tiếp `/api/` tới `http://backend:8000`?**
+  1. Container `yolo-backend` không mở cổng `8000` ra máy host và tên DNS `backend` chỉ phân giải được *bên trong* mạng ảo Docker — trình duyệt trên máy người dùng không thể truy cập trực tiếp `http://backend:8000`.
+  2. Do đó, trình duyệt gửi mọi yêu cầu (`/`, `/api/detect/image`, `/api/detect/video`, `/health`) tới cùng địa chỉ **`http://localhost:8080`** (container `nginx`). Sau đó `nginx` (nằm trong cùng mạng `projectmmt_yolo-net`) đóng vai trò **reverse proxy**, tự chuyển tiếp các request `/api/` tới `http://backend:8000`.
+- **Vì sao cách này làm mất lỗi CORS khi chạy cục bộ?**
+  Trình duyệt tải trang web từ origin `http://localhost:8080` và gửi `fetch("/api/detect/image")` cũng tới đúng origin **`http://localhost:8080`** (cùng `scheme=http`, `host=localhost`, `port=8080` → **Same-Origin**). Vì không còn là yêu cầu cross-origin, trình duyệt không kích hoạt kiểm tra CORS và không cần gửi preflight `OPTIONS`.
+- **Bằng chứng kiểm chứng thực tế trên trình duyệt tại `http://localhost:8080`:**
+  - Request gửi đi: `POST http://localhost:8080/api/detect/image?confidence=0.25` với header `sec-fetch-site: same-origin`.
+  - Phản hồi nhận về: `HTTP/1.1 200 OK`, header `server: nginx/1.27.5`, `content-type: application/json` (5 đối tượng trong `117.45 ms`).
+  - **0 request `OPTIONS` preflight** và **0 lỗi CORS** trong DevTools Console.
+
+---
 
 ### Câu 4. `docker compose ps`, luật DNAT trong `iptables -t nat -L -n` và thí nghiệm `127.0.0.1`
-- *Chờ output thật `iptables` và `ss -ltnp` trong container.*
 
-### Câu 5. Phân tích file bắt gói `network/week2.pcapng` trên bridge `br-<id>`
-- *Chờ bắt gói với `20233723_test.jpg` và phân tích bằng `tshark`/Wireshark.*
+#### Bằng chứng thực nghiệm (`docker compose ps`, `ss -ltnp` trên host và `iptables -t nat -L -n`)
+```text
+$ docker compose ps
+NAME            IMAGE                 SERVICE    STATUS                   PORTS
+yolo-backend    projectmmt-backend    backend    Up 5 seconds (healthy)   8000/tcp
+yolo-frontend   projectmmt-frontend   frontend   Up Less than a second    0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+
+$ ss -ltnp | grep -E "State|:8080|:8000"
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port  Process
+LISTEN 0      4096         0.0.0.0:8080       0.0.0.0:*     users:(("docker-proxy",pid=95819,fd=7))
+LISTEN 0      4096            [::]:8080          [::]:*     users:(("docker-proxy",pid=95826,fd=7))
+```
+*(Chỉ duy nhất cổng `8080` được mở ra máy host; cổng `8000` của `yolo-backend` chỉ tồn tại nội bộ.)*
+
+**Luật NAT trong `sudo iptables -t nat -L -n`:**
+```text
+Chain POSTROUTING (policy ACCEPT)
+target      prot opt source          destination
+MASQUERADE  all  --  172.18.0.0/16   0.0.0.0/0
+
+Chain DOCKER (2 references)
+target      prot opt source          destination
+DNAT        tcp  --  0.0.0.0/0       0.0.0.0/0    tcp dpt:8080 to:172.18.0.3:80
+```
+
+#### So sánh luật DNAT với bảng NAT/PAT trong bài giảng
+- Luật `DNAT tcp dpt:8080 to:172.18.0.3:80` tương đương một **mục ánh xạ tĩnh Port Forwarding (Static PAT/DNAT)** trong bảng NAT ở bài giảng: mọi gói TCP đi tới `<Host IP>:8080` sẽ được viết lại (rewrite) trường **Destination IP → `172.18.0.3`** và **Destination Port → `80`**, đồng thời hệ thống theo dõi kết nối (`conntrack`) tự đảo ngược địa chỉ nguồn trên chiều gói phản hồi về client.
+- Chiều ngược lại (container đi ra Internet), luật `MASQUERADE` cho `172.18.0.0/16` tương ứng với **Dynamic PAT (NAPT/SNAT)** trong bài giảng: nhiều container dùng chung IP của máy host bằng cách phân biệt qua số hiệu cổng nguồn tạm.
+
+#### Thí nghiệm tạm đổi backend sang lắng nghe `127.0.0.1`
+- *(Chạy tiếp `tmp/run_phase2_part2.sh` để bổ sung output thực nghiệm `ss -ltnp` và kiểm thử RAM `--memory=512m`.)*
+
+---
+
+### Câu 5. Phân tích file bắt gói `network/week2.pcapng` trên bridge `br-7ac1becc0e8c`
+
+File đã lọc sạch: **[network/week2.pcapng](network/week2.pcapng)** (`503 KB`, gồm đúng các gói TCP/HTTP giữa `yolo-frontend` `172.18.0.3` và `yolo-backend` `172.18.0.2` khi upload ảnh **`20233723_test.jpg`** qua `http://localhost:8080/api/detect/image`).
+
+#### Bằng chứng phân tích gói tin (`tshark -r network/week2.pcapng`)
+```text
+Frame  Time(s)   Source -> Destination       Proto  Info
+  1    0.000000  172.18.0.3 -> 172.18.0.2    TCP    52924 -> 8000 [SYN] Seq=0 MSS=1460
+  2    0.000023  172.18.0.2 -> 172.18.0.3    TCP    8000 -> 52924 [SYN, ACK] Seq=0 Ack=1
+  3    0.000038  172.18.0.3 -> 172.18.0.2    TCP    52924 -> 8000 [ACK] Seq=1 Ack=1
+  4    0.000094  172.18.0.3 -> 172.18.0.2    TCP    POST /api/detect/image HTTP/1.1 (headers)
+ ...
+ 18    0.000470  172.18.0.3 -> 172.18.0.2    HTTP   POST /api/detect/image HTTP/1.1 (JPEG JFIF image)
+ 20    1.863152  172.18.0.2 -> 172.18.0.3    TCP    HTTP/1.1 200 OK (headers)
+ ...
+ 42    1.863743  172.18.0.2 -> 172.18.0.3    HTTP   HTTP/1.1 200 OK, JSON (application/json)
+ 44    1.864193  172.18.0.3 -> 172.18.0.2    TCP    52924 -> 8000 [FIN, ACK]
+ 45    1.864216  172.18.0.2 -> 172.18.0.3    TCP    8000 -> 52924 [ACK]
+```
+
+**Trích xuất tầng HTTP rõ (plaintext) trong `network/week2.pcapng`:**
+```text
+Frame 18 (Request):
+  POST /api/detect/image HTTP/1.1
+  Host: localhost
+  Content-Length: 137626
+  Content-Type: multipart/form-data; boundary=------------------------fA4qF5xvv0VTicZCX2lH94
+  Content-Disposition: form-data; name="file"; filename="20233723_test.jpg"
+  Content-Type: image/jpeg
+
+Frame 42 (Response):
+  HTTP/1.1 200 OK
+  content-length: 371609
+  content-type: application/json
+  JSON body: {"filename":"20233723_test.jpg","size_bytes":137419,"model":"yolo11n.pt",
+              "processing_time_ms":1830.07,"total_objects":5,"counts_by_class":{"person":4,"bus":1},...}
+```
+
+#### Giải thích từng thành phần trong `week2.pcapng`
+1. **Truy vấn DNS cho tên `backend` (nếu có):** Không xuất hiện trên interface `br-7ac1becc0e8c` vì DNS nội bộ Docker nằm trên địa chỉ loopback `127.0.0.11` bên trong network namespace của container `yolo-frontend` (và `nginx` đã phân giải tên `backend` → `172.18.0.2` từ lúc khởi động).
+2. **Bắt tay TCP 3 bước giữa `nginx` và `backend`:** Thể hiện rõ ở **Frame 1 (`SYN`) → Frame 2 (`SYN, ACK`) → Frame 3 (`ACK`)** giữa `172.18.0.3:52924` và `172.18.0.2:8000`, tổng RTT nội bộ chỉ **`0.023 ms`**.
+3. **HTTP POST chứa ảnh:** Từ **Frame 4 đến Frame 18**, toàn bộ header, tên file mang MSSV **`20233723_test.jpg`** và dữ liệu nhị phân ảnh JPEG (`137,626 bytes`) đều truyền ở dạng **plaintext không mã hóa** trên mạng nội bộ Docker.
+4. **Response JSON:** Sau **`~1.86 giây`** suy luận YOLO (`processing_time_ms: 1830.07`), `backend` trả về **Frame 20–42** (`HTTP/1.1 200 OK`, `application/json`, `371,609 bytes`) ở dạng đọc rõ hoàn toàn, rồi đóng kết nối TCP gọn ở **Frame 44–45**.
 
 ---
 
