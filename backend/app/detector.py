@@ -32,6 +32,7 @@ class YoloDetector:
     def __init__(self, model_name: str) -> None:
         self.model_name = model_name
         torch.set_num_threads(1)
+        cv2.setNumThreads(1)
         logger.info("Loading YOLO model '%s' once at startup...", model_name)
         t0 = time.perf_counter()
         self.model = YOLO(model_name)
@@ -48,13 +49,14 @@ class YoloDetector:
         frame_bgr = cv2.cvtColor(frame_rgb, cv2.COLOR_RGB2BGR)
 
         t0 = time.perf_counter()
-        results = self.model.predict(
-            source=frame_bgr,
-            conf=confidence,
-            imgsz=640,
-            verbose=False,
-            device="cpu",
-        )
+        with torch.inference_mode():
+            results = self.model.predict(
+                source=frame_bgr,
+                conf=confidence,
+                imgsz=640,
+                verbose=False,
+                device="cpu",
+            )
         result = results[0]
 
         detections: list[dict[str, Any]] = []
@@ -183,13 +185,14 @@ class YoloDetector:
                 if out_w != src_width or out_h != src_height:
                     frame = cv2.resize(frame, (out_w, out_h), interpolation=cv2.INTER_AREA)
 
-                results = self.model.predict(
-                    source=frame,
-                    conf=confidence,
-                    imgsz=min(max_dim, 640),
-                    verbose=False,
-                    device="cpu",
-                )
+                with torch.inference_mode():
+                    results = self.model.predict(
+                        source=frame,
+                        conf=confidence,
+                        imgsz=min(max_dim, 320),
+                        verbose=False,
+                        device="cpu",
+                    )
                 result = results[0]
                 names = result.names
 
@@ -218,6 +221,7 @@ class YoloDetector:
 
             writer.release()
             writer = None
+            gc.collect()
 
             self._transcode_h264(raw_output_path, output_path)
             processing_time_ms = round((time.perf_counter() - t0) * 1000, 2)
@@ -264,6 +268,8 @@ class YoloDetector:
         cmd = [
             ffmpeg_bin,
             "-y",
+            "-threads",
+            "1",
             "-i",
             str(src),
             "-c:v",
@@ -276,6 +282,8 @@ class YoloDetector:
             "ultrafast",
             "-crf",
             "28",
+            "-x264-params",
+            "threads=1:lookahead-threads=1:rc-lookahead=10:sync-lookahead=0",
             "-an",
             str(dst),
         ]

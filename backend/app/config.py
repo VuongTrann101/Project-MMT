@@ -18,8 +18,8 @@ class Settings(BaseSettings):
     max_image_size_mb: int = 5
     max_video_size_mb: int = 20
     max_video_duration_sec: float = 20.0
-    max_video_dim: int = 640
-    max_video_fps: int = 15
+    max_video_dim: int = 480
+    max_video_fps: int = 5
     result_ttl_sec: int = 300
     allowed_origins: str = "http://localhost:5173"
     port: int = 8000
