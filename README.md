@@ -10,9 +10,9 @@ Mini project học phần **Mạng máy tính** (Giảng viên: **TS. Phùng Ki�
 
 ## Liên kết triển khai Cloud (Render)
 
-- **Frontend (Static Site):** *(cập nhật sau bước triển khai Pha 3)*
-- **Backend Health Check:** *(cập nhật sau bước triển khai Pha 3 — `/health`)*
-- **Backend OpenAPI Docs:** *(cập nhật sau bước triển khai Pha 3 — `/docs`)*
+- **Frontend (Static Site):** https://yolo-mmt-frontend-20233723.onrender.com
+- **Backend Health Check:** https://yolo-mmt-backend-20233723.onrender.com/health
+- **Backend OpenAPI Docs:** https://yolo-mmt-backend-20233723.onrender.com/docs
 
 ---
 
@@ -73,7 +73,7 @@ Backend `FastAPI` nạp mô hình `yolo11n.pt` **đúng 1 lần duy nhất** khi
 | Ảnh đầu vào | `JPG`, `JPEG`, `PNG` — tối đa **5 MB** | Kiểm tra magic bytes (`FF D8 FF` / `89 50 4E 47`) và giải mã Pillow. |
 | Video đầu vào | `MP4` (`ftyp`) — tối đa **20 MB**, **≤ 20 giây** | Tự resize cạnh lớn nhất `≤ 640px`, giới hạn `≤ 15 fps` để tránh timeout trên CPU. |
 | Mô hình | `yolo11n.pt` (COCO 80 lớp, CPU-only) | Kết quả mang tính xác suất, có thể bỏ sót vật thể nhỏ/mờ hoặc nhận diện nhầm; luôn tham khảo độ tin cậy đi kèm. |
-| Cloud Free (Render) | `512 MB RAM`, `0.1 vCPU`, ổ đĩa tạm, có **cold start** | Đã kiểm thử Docker thực tế với `--memory=512m` (đạt `335.4 MiB / 512 MiB`, `OOMKilled=false`). Dịch vụ ngủ sau 15 phút không hoạt động; request đầu tiên mất ~30–60 giây để khởi động lại container. |
+| Cloud Free (Render) | `512 MB RAM`, `0.1 vCPU`, ổ đĩa tạm, có **cold start** | Đã tối ưu bằng multi-stage Docker export `yolo11n.pt` → `yolo11n.onnx` chạy `onnxruntime` (1 luồng) kết hợp `ffmpeg -threads 1`, giúp đỉnh RAM chỉ ~261 MB (vừa vặn `512 MB` không OOM). Dịch vụ ngủ sau 15 phút không hoạt động; request đầu tiên mất ~30–60 giây để khởi động lại container. |
 
 ---
 
@@ -192,6 +192,9 @@ docker compose down --rmi local --volumes
 
 ### Nhận diện video ngắn (`20233723_short.mp4` — 3s, 45 khung hình, `2.26s`)
 ![Kết quả nhận diện video](network/screenshots/ui_video_result.png)
+
+### Ứng dụng chạy công khai HTTPS trên Render Cloud (`20233723_test.jpg` — `797.76 ms`)
+![Kết quả nhận diện trực tiếp trên Render Cloud](network/screenshots/cloud_ui_image.png)
 
 ### Tài liệu OpenAPI (`/docs`)
 ![Trang tài liệu FastAPI OpenAPI](network/screenshots/openapi_docs.png)
