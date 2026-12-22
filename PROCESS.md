@@ -6,7 +6,7 @@
 
 ## 1. Trạng thái hiện tại
 
-- <span style="color:#3b82f6">Giai đoạn đang thực hiện:</span> Đã hoàn tất 100% <span style="color:#3b82f6">Pha 0</span> và <span style="color:#3b82f6">Pha 1</span> (Backend `6/6 pytest`, Frontend tinh giản `npm run build`, ảnh chụp màn hình thật, thí nghiệm tắt CORS Câu 2 Tuần 1, `NETWORK.md` Phần Tuần 1, `README.md`, `docs/self-evaluation.md`, `docs/demo-guide.md`) và chuẩn bị sẵn 2 kịch bản tự động `tmp/run_phase2_evidence.sh`, `tmp/run_phase3_evidence.sh`.
+- <span style="color:#3b82f6">Giai đoạn đang thực hiện:</span> Đã hoàn tất 100% <span style="color:#3b82f6">Pha 0</span>, <span style="color:#3b82f6">Pha 1</span> và <span style="color:#3b82f6">Pha 2</span> (đủ `9/15` câu `NETWORK.md`, `network/week2.pcapng` sạch mang `20233723_test.jpg`, kiểm chứng Docker `--memory=512m` đạt `335.4 MiB / 512 MiB`, `OOMKilled=false`). Chỉ còn bước cuối: triển khai Cloud Render và thu thập `6` câu + `network/week3.pcapng` của <span style="color:#3b82f6">Pha 3</span>.
 - <span style="color:#3b82f6">Điểm chặn quyền duy nhất hiện tại:</span> Cần quyền `sudo` của người dùng để chạy `docker compose` / `iptables` / `tcpdump` (Pha 2) và cần đăng nhập Dashboard `Render` để tạo 2 dịch vụ Cloud (Pha 3).
 - <span style="color:#3b82f6">Sinh viên thực hiện:</span> Trần Văn Vượng (`MSSV: 20233723`, file ảnh bắt gói chuẩn `20233723_test.jpg`).
 - <span style="color:#3b82f6">Kho lưu trữ GitHub:</span> `git@github.com:VuongTrann101/Project-MMT.git` (nhánh `main`).
@@ -32,8 +32,8 @@
 ### Pha 2 — Docker, Docker Compose, nginx & Tuần 2
 - [x] Viết `backend/Dockerfile`, `frontend/Dockerfile` (multi-stage), `frontend/nginx.conf`, `compose.yaml` và `.dockerignore`.
 - [x] Chạy thành công `docker compose up --build -d`: `yolo-backend` (`172.18.0.2`, `healthy`, không mở cổng ra host), `yolo-frontend` (`172.18.0.3`, chỉ mở `8080:80`); kiểm chứng Same-Origin trên `http://localhost:8080` (`sec-fetch-site: same-origin`, `server: nginx/1.27.5`, `0` lỗi CORS, `117.45 ms`).
-- [x] Bắt và lọc sạch `network/week2.pcapng` (`503 KB`, 45 gói TCP/HTTP mang ảnh `20233723_test.jpg`) trên bridge `br-7ac1becc0e8c`; hoàn thiện Câu 1, 2, 3, 4a, 5 Tuần 2 trong `NETWORK.md`.
-- [ ] Chạy nốt `tmp/run_phase2_part2.sh` (~10s) để ghi nhận số liệu kiểm thử RAM `--memory=512m` và thí nghiệm `127.0.0.1` (`ss -ltnp`) cho Câu 4b Tuần 2.
+- [x] Bắt và lọc sạch `network/week2.pcapng` (`503 KB`, 45 gói TCP/HTTP mang ảnh `20233723_test.jpg`) trên bridge `br-7ac1becc0e8c`; hoàn thiện đủ 5/5 câu Tuần 2 trong `NETWORK.md`.
+- [x] Kiểm chứng giới hạn `--memory=512m --memory-swap=512m` (`335.4 MiB / 512 MiB`, `OOMKilled=false`) và thí nghiệm `127.0.0.1` (`ss -ltnp`: healthcheck nội bộ vẫn `200`, nhưng `nginx` bị `Connection refused` trên `172.18.0.4:8000`).
 
 ### Pha 3 — Triển khai Cloud Render, Tuần 3 & Hoàn thiện nộp bài
 - [ ] Triển khai Backend (Render Web Service Docker) và Frontend (Render Static Site) từ nhánh `main`.
