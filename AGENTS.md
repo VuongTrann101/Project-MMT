@@ -37,6 +37,7 @@ Dự án thuộc học phần <span style="color:#3b82f6">Mạng máy tính</spa
 - <span style="color:#3b82f6">Giới hạn 512 MB RAM của Render Free:</span> Dùng `PyTorch CPU-only`, tải sẵn `yolo11n.pt` vào Docker image, chạy 1 worker `uvicorn`, đặt `torch.set_num_threads(1)` và kiểm thử container với `--memory=512m` ngay từ Pha 2.
 - <span style="color:#3b82f6">Xung đột OpenCV của Ultralytics trong Docker:</span> `ultralytics` kéo theo `opencv-python` (nặng 75 MB, phụ thuộc X11/GL); cần `pip uninstall -y opencv-python` rồi giữ duy nhất `opencv-python-headless` trong `backend/Dockerfile`.
 - <span style="color:#3b82f6">Ubuntu AppArmor chặn `tshark`/`tcpdump` trên `/run/media/...`:</span> Luôn ghi và lọc file `.pcapng` trong `/tmp/` rồi `cp` sang `network/` thay vì truyền trực tiếp đường dẫn dưới `/run/media/...` cho `tshark`.
+- <span style="color:#3b82f6">Chống OOM 512 MB trên host nhiều nhân của Render:</span> Đặt `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `cv2.setNumThreads(1)`, `torch.inference_mode()` và ép `ffmpeg -threads 1 -x264-params threads=1:lookahead-threads=1:rc-lookahead=10:sync-lookahead=0` (nếu không `libx264`/OpenBLAS sẽ mở hàng chục luồng theo số nhân host gây tràn RAM 512 MB → `502`).
 
 ## 4. Kỹ năng nội bộ (`.agents/skills/`)
 
