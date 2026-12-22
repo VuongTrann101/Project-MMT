@@ -282,7 +282,26 @@ DNAT        tcp  --  0.0.0.0/0       0.0.0.0/0    tcp dpt:8080 to:172.18.0.3:80
 - Chiều ngược lại (container đi ra Internet), luật `MASQUERADE` cho `172.18.0.0/16` tương ứng với **Dynamic PAT (NAPT/SNAT)** trong bài giảng: nhiều container dùng chung IP của máy host bằng cách phân biệt qua số hiệu cổng nguồn tạm.
 
 #### Thí nghiệm tạm đổi backend sang lắng nghe `127.0.0.1`
-- *(Chạy tiếp `tmp/run_phase2_part2.sh` để bổ sung output thực nghiệm `ss -ltnp` và kiểm thử RAM `--memory=512m`.)*
+```text
+# 1. Socket lắng nghe bên trong container backend chạy --host 127.0.0.1:
+$ docker exec yolo-loopback-test ss -ltnp
+State  Recv-Q Send-Q Local Address:Port  Peer Address:Port  Process
+LISTEN 0      2048       127.0.0.1:8000       0.0.0.0:*     users:(("uvicorn",pid=7,fd=11))
+LISTEN 0      4096      127.0.0.11:33651      0.0.0.0:*
+
+# 2. Health check chạy TỪ BÊN TRONG chính container backend:
+$ docker exec yolo-loopback-test python -c "import urllib.request; print('INTERNAL_HEALTH_HTTP=', urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status)"
+INTERNAL_HEALTH_HTTP= 200
+
+# 3. Kết nối từ container yolo-frontend (nginx) qua IP bridge của container backend (172.18.0.4:8000):
+$ docker exec yolo-frontend wget -qO- -T 3 http://yolo-loopback-test:8000/health
+wget: can't connect to remote host (172.18.0.4): Connection refused
+```
+
+- **Health check có còn qua không? Giải thích bằng `ss -ltnp`:**
+  - **Health check của Docker (`http://127.0.0.1:8000/health`) VẪN QUA (`HTTP 200`, container vẫn báo `healthy`)** vì lệnh health check chạy *bên trong cùng network namespace* của container backend nên truy cập được socket `127.0.0.1:8000` (giao diện loopback `lo`).
+  - **Tuy nhiên lưu lượng thực từ `nginx` (`yolo-frontend`) tới `backend:8000` (`172.18.0.4:8000`) bị từ chối ngay (`Connection refused` / `502 Bad Gateway`)**, vì `ss -ltnp` chứng minh `uvicorn` chỉ mở socket trên `127.0.0.1:8000` chứ không mở trên giao diện mạng `eth0` (`172.18.0.4`). Do đó trong Docker/Cloud, backend **bắt buộc lắng nghe `0.0.0.0`** (mọi interface).
+- *(Kiểm chứng bổ sung giới hạn RAM Render Free: chạy container với `--memory=512m --memory-swap=512m` và xử lý lần lượt cả ảnh `20233723_test.jpg` lẫn video `20233723_short.mp4` chỉ tiêu thụ **`335.4 MiB / 512 MiB` (`65.52%`)**, `OOMKilled=false`.)*
 
 ---
 
