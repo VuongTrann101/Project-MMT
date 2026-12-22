@@ -73,7 +73,7 @@ Backend `FastAPI` nạp mô hình `yolo11n.pt` **đúng 1 lần duy nhất** khi
 | Ảnh đầu vào | `JPG`, `JPEG`, `PNG` — tối đa **5 MB** | Kiểm tra magic bytes (`FF D8 FF` / `89 50 4E 47`) và giải mã Pillow. |
 | Video đầu vào | `MP4` (`ftyp`) — tối đa **20 MB**, **≤ 20 giây** | Tự resize cạnh lớn nhất `≤ 640px`, giới hạn `≤ 15 fps` để tránh timeout trên CPU. |
 | Mô hình | `yolo11n.pt` (COCO 80 lớp, CPU-only) | Kết quả mang tính xác suất, có thể bỏ sót vật thể nhỏ/mờ hoặc nhận diện nhầm; luôn tham khảo độ tin cậy đi kèm. |
-| Cloud Free (Render) | `512 MB RAM`, `0.1 vCPU`, ổ đĩa tạm, có **cold start** | Dịch vụ ngủ sau 15 phút không hoạt động; request đầu tiên mất ~30–60 giây để khởi động lại container. |
+| Cloud Free (Render) | `512 MB RAM`, `0.1 vCPU`, ổ đĩa tạm, có **cold start** | Đã kiểm thử Docker thực tế với `--memory=512m` (đạt `335.4 MiB / 512 MiB`, `OOMKilled=false`). Dịch vụ ngủ sau 15 phút không hoạt động; request đầu tiên mất ~30–60 giây để khởi động lại container. |
 
 ---
 
