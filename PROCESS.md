@@ -6,9 +6,10 @@
 
 ## 1. Trạng thái hiện tại
 
-- <span style="color:#3b82f6">Giai đoạn đang thực hiện:</span> Hoàn tất mã nguồn Pha 1 (`backend/` + `frontend/`) và cấu hình đóng gói Pha 2 (`Dockerfile`, `nginx.conf`, `compose.yaml`); bộ test `pytest` đã đạt <span style="color:#3b82f6">6/6 PASS</span> trong `9.25s`. Đang chờ cài gói hệ thống (`curl`, `ffmpeg`, `tshark`, `docker.io`, `docker-compose-v2`, `nodejs`, `npm`) qua `sudo apt` và nhận MSSV để chạy kiểm chứng thực tế + bắt gói mạng.
-- <span style="color:#3b82f6">Kho lưu trữ GitHub:</span> `git@github.com:VuongTrann101/Project-MMT.git` (đã chuyển nhánh sang `main` và đẩy lên `origin/main`).
-- <span style="color:#3b82f6">Quyết định kỹ thuật đã chốt:</span> `yolo11n.pt` (CPU-only), ảnh ≤ `5 MB` trả base64, video MP4 ≤ `10 MB` / ≤ `10s` / cạnh tối đa `640px` xuất H.264 qua URL tạm tự dọn theo TTL; Frontend React + Vite CSS thuần; Cloud Render Free (nhánh `main`).
+- <span style="color:#3b82f6">Giai đoạn đang thực hiện:</span> Đã hoàn tất cài đặt công cụ cục bộ (`curl`, `ffmpeg`, `tshark`, `docker`, `docker compose`, `node`, `npm`), kiểm thử <span style="color:#3b82f6">6/6 pytest</span>, build sạch `frontend`, thu thập bằng chứng `curl -v`/`ss`/`415`/`413`/video timing cho Tuần 1, tinh giản giao diện web và nâng giới hạn video lên `20s` / `20 MB`.
+- <span style="color:#3b82f6">Sinh viên thực hiện:</span> Trần Văn Vượng (`MSSV: 20233723`, file ảnh bắt gói chuẩn `20233723_test.jpg`).
+- <span style="color:#3b82f6">Kho lưu trữ GitHub:</span> `git@github.com:VuongTrann101/Project-MMT.git` (nhánh `main`).
+- <span style="color:#3b82f6">Quyết định kỹ thuật đã chốt:</span> `yolo11n.pt` (CPU-only), ảnh ≤ `5 MB` trả base64, video MP4 ≤ `20 MB` / ≤ `20s` / cạnh tối đa `640px` xuất H.264 qua URL tạm tự dọn theo TTL; Frontend React + Vite CSS thuần tối giản; Cloud Render Free (nhánh `main`).
 
 ---
 
@@ -17,14 +18,15 @@
 ### Pha 0 — Môi trường, nhánh Git & Quy tắc dự án
 - [x] Khởi tạo `AGENTS.md`, `PROCESS.md`, `.gitignore`, `.env.example` và 2 skill nội bộ trong `.agents/skills/`.
 - [x] Cài `uv` (`0.14.0`) vào `~/.local/bin` và tạo `backend/.venv` dùng Python `3.11.18`.
-- [ ] Cài đặt công cụ hệ thống trên Ubuntu 26.04 (`curl`, `ffmpeg`, `tshark`, `docker.io`, `docker-compose-v2`, `nodejs`, `npm`).
+- [x] Cài đặt công cụ hệ thống trên Ubuntu 26.04 (`curl 8.18`, `ffmpeg 8.0.1`, `tshark 4.6.4`, `docker 29.1.3`, `docker compose 2.40.3`, `node 22.22.1`, `npm 9.2.0`).
 - [x] Chuyển nhánh chính từ `master` sang `main` và đẩy lên `origin/main`.
 
 ### Pha 1 — Web App YOLO (Backend FastAPI + Frontend React) & Tuần 1
-- [x] Xây dựng `backend/` (`GET /health`, `POST /api/detect/image`, `POST /api/detect/video`, `GET /api/results/{id}`, CORS chặt, kiểm tra magic bytes & dung lượng).
-- [x] Chạy pass <span style="color:#3b82f6">6/6 test `pytest`</span> (`health`, ảnh hợp lệ, file giả đuôi `.jpg` → `415`, quá dung lượng → `413`, video MP4 + tải kết quả, CORS chặt).
-- [x] Xây dựng mã nguồn `frontend/` (React + Vite CSS thuần: tab Ảnh/Video, preview, slider confidence, loading, báo lỗi, hiển thị kết quả và lưu ý giới hạn).
-- [ ] Build kiểm chứng `frontend` (`npm run build`), thu thập bằng chứng thật và viết `NETWORK.md` Phần Tuần 1 (4 câu hỏi mạng).
+- [x] Xây dựng `backend/` (`GET /health`, `POST /api/detect/image`, `POST /api/detect/video`, `GET /api/results/{id}`, CORS chặt, kiểm tra magic bytes & dung lượng, video tối đa `20s`/`20 MB`).
+- [x] Chạy pass <span style="color:#3b82f6">6/6 test `pytest`</span> (`3.07s`) và kiểm chứng `/docs` (`HTTP 200`).
+- [x] Xây dựng và tinh giản `frontend/` (React + Vite CSS thuần, `npm run build` đạt sạch trong `559ms`).
+- [x] Thu thập output thật cho Câu 1, 3, 4 Tuần 1 (`curl -v`, `ss -ltnp`, `415`/`413`, thời gian YOLO ảnh `668.23 ms` và video `3s` = `2172.87 ms`).
+- [ ] Chụp bằng chứng tắt CORS trong DevTools (Câu 2 Tuần 1) và viết `NETWORK.md` Phần Tuần 1.
 
 ### Pha 2 — Docker, Docker Compose, nginx & Tuần 2
 - [x] Viết `backend/Dockerfile`, `frontend/Dockerfile` (multi-stage), `frontend/nginx.conf`, `compose.yaml` và `.dockerignore`.
