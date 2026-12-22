@@ -16,8 +16,8 @@ class Settings(BaseSettings):
     model_name: str = "yolo11n.pt"
     default_confidence: float = 0.25
     max_image_size_mb: int = 5
-    max_video_size_mb: int = 10
-    max_video_duration_sec: float = 10.0
+    max_video_size_mb: int = 20
+    max_video_duration_sec: float = 20.0
     max_video_dim: int = 640
     max_video_fps: int = 15
     result_ttl_sec: int = 300
