@@ -532,4 +532,46 @@ x-render-routing: no-deploy
 
 ### Câu 6. Phân tích `network/week3.pcapng` và so sánh với `network/week2.pcapng`
 
-> *(Đang chờ chạy lệnh 5 giây `sudo bash "/run/media/tdoublev/DU LIEU/My Drive/Project MMT/tmp/capture_week3_pcap.sh"` để ghi file `network/week3.pcapng` và điền số hiệu Frame thực tế cho DNS, TCP, TLS `ClientHello` SNI và `ServerHello`.)*
+File đã lọc sạch: **[network/week3.pcapng](network/week3.pcapng)** (`588 KB`, `316` gói tin bắt trên card Wi-Fi `wlp0s20f3` trong lúc upload ảnh **`20233723_test.jpg`** lên `https://yolo-mmt-backend-20233723.onrender.com/api/detect/image` — kết quả: `5` đối tượng, `859.19 ms`).
+
+#### Bằng chứng phân tích gói tin (`tshark -r network/week3.pcapng`)
+```text
+Frame  Time(s)   Source -> Destination       Proto    Info
+  1    0.000000  [IPv6 local] -> [ISP DNS]   DNS      Standard query A yolo-mmt-backend-20233723.onrender.com
+  2    0.008027  [ISP DNS] -> [IPv6 local]   DNS      Response CNAME gcp-us-west1-1.origin.onrender.com
+                                                      -> CNAME ...cdn.cloudflare.net -> A 216.24.57.16, 216.24.57.18
+  3    0.015027  192.168.1.13 -> 8.8.8.8     DNS      Standard query A yolo-mmt-backend-20233723.onrender.com
+  4    0.113567  8.8.8.8 -> 192.168.1.13     DNS      Response CNAME ... -> A 216.24.57.18, 216.24.57.16
+  5    0.136686  192.168.1.13 -> 216.24.57.18 TCP     37258 -> 443 [SYN] Seq=0 MSS=1460
+  6    0.170059  216.24.57.18 -> 192.168.1.13 TCP     443 -> 37258 [SYN, ACK] Seq=0 Ack=1 (RTT = 33.4 ms)
+  7    0.170130  192.168.1.13 -> 216.24.57.18 TCP     37258 -> 443 [ACK] Seq=1 Ack=1
+  8    0.172981  192.168.1.13 -> 216.24.57.18 TLS     Client Hello (SNI=yolo-mmt-backend-20233723.onrender.com,
+                                                      supported_versions: 0x0304 [TLS 1.3], 0x0303 [TLS 1.2])
+ 10    0.210343  216.24.57.18 -> 192.168.1.13 TLSv1.3 Server Hello (version=0x0304), Change Cipher Spec, Application Data
+ 12..  0.214377  192.168.1.13 <-> 216.24.57.18 TLSv1.3 Application Data (toàn bộ HTTP POST ảnh + JSON đã mã hóa)
+```
+
+**Kiểm tra chuỗi tên file `20233723_test` ở dạng rõ trong `network/week3.pcapng`:**
+```text
+$ strings network/week3.pcapng | grep -c "20233723_test"
+0
+```
+
+#### Chỉ ra 4 mốc giao thức chính trong `network/week3.pcapng`
+1. **Truy vấn DNS:** **Frame 1–2** (qua DNS nhà mạng) và **Frame 3–4** (qua `8.8.8.8`) phân giải tên miền `yolo-mmt-backend-20233723.onrender.com` → chuỗi `CNAME` → cặp IP `216.24.57.18` / `216.24.57.16`.
+2. **Bắt tay TCP 3 bước:** **Frame 5 (`SYN`) → Frame 6 (`SYN, ACK`) → Frame 7 (`ACK`)** từ `192.168.1.13:37258` tới `216.24.57.18:443` (RTT đo được `33.4 ms`).
+3. **TLS `ClientHello` (SNI):** **Frame 8** — gửi rõ phần mở rộng **Server Name Indication (`SNI`) = `yolo-mmt-backend-20233723.onrender.com`** để Cloudflare/Render Edge biết cần chọn chứng chỉ `*.onrender.com` và định tuyến tới đúng dịch vụ nào.
+4. **TLS `ServerHello`:** **Frame 10** — server chốt phiên bản **`0x0304` (`TLS 1.3`)** và từ **Frame 12** trở đi toàn bộ dữ liệu HTTP/2 được đóng gói thành `TLSv1.3 Application Data`.
+
+#### So sánh `week2.pcapng` vs `week3.pcapng`: Người nghe lén trên đường đi còn thấy được gì?
+
+| Thông tin | `network/week2.pcapng` (HTTP nội bộ Docker) | `network/week3.pcapng` (HTTPS / TLS 1.3 trên Cloud) |
+| :--- | :--- | :--- |
+| **Địa chỉ IP & Cổng nguồn/đích** | Thấy rõ (`172.18.0.3:52924 ↔ 172.18.0.2:8000`) | **Vẫn thấy rõ** (`192.168.1.13:37258 ↔ 216.24.57.18:443`) |
+| **Tên miền đích** | Không đi qua bridge (DNS ở `127.0.0.11`) | **Vẫn thấy rõ** qua gói **DNS** (Frame 1–4) và trường **SNI** trong `ClientHello` (Frame 8) |
+| **Kích thước & Thời điểm gói (Metadata)** | Thấy rõ | **Vẫn thấy rõ** (có thể ước lượng người dùng vừa upload file ~135 KB và nhận phản hồi ~370 KB sau ~0.86s) |
+| **Phương thức HTTP, đường dẫn URL (`/api/detect/image`), Header** | **Thấy toàn bộ dạng rõ** (Frame 4–18) | **Đã mã hóa hoàn toàn** (chỉ thấy `Application Data`) |
+| **Tên file ảnh (`20233723_test.jpg`) & Nội dung ảnh JPEG** | **Thấy rõ 100%** (trích xuất lại được nguyên file ảnh!) | **Đã mã hóa hoàn toàn** (`0` chuỗi khớp trong pcap) |
+| **Nội dung JSON kết quả phát hiện & độ tin cậy** | **Thấy rõ 100%** (Frame 42) | **Đã mã hóa hoàn toàn** |
+
+> **Kết luận bảo mật:** Với HTTPS/TLS 1.3 trên Cloud, người nghe lén trên đường truyền (Wi-Fi công cộng, ISP, router trung gian) **không thể đọc hay sửa đổi** đường dẫn API, header, tên file, ảnh upload hay kết quả JSON; tuy nhiên họ **vẫn còn thấy metadata**: IP/cổng, tên miền đích (qua DNS không mã hóa và TLS SNI), kích thước lưu lượng và thời điểm truyền gói (phân tích lưu lượng — traffic analysis).
