@@ -76,6 +76,7 @@ async def health_check(request: Request) -> dict:
     return {
         "status": "ok" if detector is not None else "initializing",
         "model": settings.model_name,
+        "engine": detector.backend_engine if detector else None,
         "model_loaded": detector is not None,
         "model_load_time_ms": detector.load_time_ms if detector else None,
         "uptime_sec": round(time.time() - started_at, 2),
