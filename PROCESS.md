@@ -6,11 +6,11 @@
 
 ## 1. Trạng thái hiện tại
 
-- <span style="color:#3b82f6">Giai đoạn đang thực hiện:</span> Đã hoàn tất 100% <span style="color:#3b82f6">Pha 0</span>, <span style="color:#3b82f6">Pha 1</span> và <span style="color:#3b82f6">Pha 2</span> (đủ `9/15` câu `NETWORK.md`, `network/week2.pcapng` sạch mang `20233723_test.jpg`, kiểm chứng Docker `--memory=512m` đạt `335.4 MiB / 512 MiB`, `OOMKilled=false`). Chỉ còn bước cuối: triển khai Cloud Render và thu thập `6` câu + `network/week3.pcapng` của <span style="color:#3b82f6">Pha 3</span>.
-- <span style="color:#3b82f6">Điểm chặn quyền duy nhất hiện tại:</span> Cần quyền `sudo` của người dùng để chạy `docker compose` / `iptables` / `tcpdump` (Pha 2) và cần đăng nhập Dashboard `Render` để tạo 2 dịch vụ Cloud (Pha 3).
+- <span style="color:#3b82f6">Trạng thái tổng thể:</span> <span style="color:#3b82f6">HOÀN TẤT 100% CẢ 4 PHA (Pha 0 → Pha 1 → Pha 2 → Pha 3)</span> — toàn bộ mã nguồn, bộ test `8/8 pytest`, Docker Compose, ứng dụng Cloud HTTPS trên Render (`engine: onnxruntime`), `15/15` câu hỏi mạng trong `NETWORK.md`, 2 file bắt gói sạch `network/week2.pcapng` & `network/week3.pcapng`, `README.md`, `docs/self-evaluation.md` và `docs/demo-guide.md` đã được kiểm chứng thực tế và đẩy lên `origin/main`.
+- <span style="color:#3b82f6">URL Cloud đang hoạt động:</span> Frontend `https://yolo-mmt-frontend-20233723.onrender.com` · Backend Health `https://yolo-mmt-backend-20233723.onrender.com/health` (`HTTP/2 200`).
 - <span style="color:#3b82f6">Sinh viên thực hiện:</span> Trần Văn Vượng (`MSSV: 20233723`, file ảnh bắt gói chuẩn `20233723_test.jpg`).
 - <span style="color:#3b82f6">Kho lưu trữ GitHub:</span> `git@github.com:VuongTrann101/Project-MMT.git` (nhánh `main`).
-- <span style="color:#3b82f6">Quyết định kỹ thuật đã chốt:</span> `yolo11n.pt` (CPU-only), ảnh ≤ `5 MB` trả base64, video MP4 ≤ `20 MB` / ≤ `20s` / cạnh tối đa `640px` xuất H.264 qua URL tạm tự dọn theo TTL; Frontend React + Vite CSS thuần tối giản; Cloud Render Free (nhánh `main`).
+- <span style="color:#3b82f6">Quyết định kỹ thuật cuối cùng:</span> `yolo11n.pt` (export multi-stage sang `yolo11n.onnx` chạy `onnxruntime` 1 luồng + `ffmpeg -threads 1`, đỉnh RAM ~261 MB vừa vặn Render Free 512 MB), ảnh ≤ `5 MB` trả base64, video MP4 ≤ `20 MB` / ≤ `20s` xuất H.264 qua URL tạm tự dọn theo TTL; Frontend React + Vite CSS thuần tối giản.
 
 ---
 
@@ -36,7 +36,8 @@
 - [x] Kiểm chứng giới hạn `--memory=512m --memory-swap=512m` (`335.4 MiB / 512 MiB`, `OOMKilled=false`) và thí nghiệm `127.0.0.1` (`ss -ltnp`: healthcheck nội bộ vẫn `200`, nhưng `nginx` bị `Connection refused` trên `172.18.0.4:8000`).
 
 ### Pha 3 — Triển khai Cloud Render, Tuần 3 & Hoàn thiện nộp bài
-- [ ] Triển khai Backend (Render Web Service Docker) và Frontend (Render Static Site) từ nhánh `main`.
-- [ ] Kiểm chứng ảnh & video ngắn công khai trên HTTPS, thu thập `dig`, `curl -v`, `curl -w` (cold start vs warm), preflight CORS và lỗi vượt giới hạn.
-- [ ] Bắt gói thực tế khi upload `<MSSV>_test.jpg` lên Cloud, lọc thành `network/week3.pcapng` và hoàn thiện `NETWORK.md` Phần Tuần 3 (6 câu hỏi mạng).
-- [ ] Hoàn thiện `README.md` (sơ đồ kiến trúc đủ giao thức/cổng, rollback, giới hạn, AI disclosure, ảnh chụp), `docs/demo-guide.md` và `docs/self-evaluation.md`.
+- [x] Triển khai Backend (`https://yolo-mmt-backend-20233723.onrender.com`, multi-stage Docker `onnxruntime`, Health Check `/health`) và Frontend (`https://yolo-mmt-frontend-20233723.onrender.com`, Static Site) từ nhánh `main` (auto-deploy).
+- [x] Kiểm chứng thành công cả ảnh (`20233723_test.jpg`, `797.76 ms`, 5 đối tượng) lẫn video ngắn (`20233723_short.mp4`, `3s`, 15 khung H.264, `14.90s`, không OOM) trực tiếp trên Cloud HTTPS.
+- [x] Thu thập đủ bằng chứng `dig`, `curl -v` (TLS 1.3, `Google Trust Services`, ALPN `h2`), `OPTIONS` preflight CORS, `curl -w` (cold/warm), lỗi `400`/`415` (`x-render-origin-server: uvicorn`) so với `502` (`Render`).
+- [x] Bắt và lọc sạch `network/week3.pcapng` (`588 KB`, 316 gói gồm DNS, TCP handshake, TLS `ClientHello` SNI, `ServerHello` và `0` chuỗi plaintext `20233723_test`); hoàn thiện đủ <span style="color:#3b82f6">15/15 câu hỏi mạng</span> trong `NETWORK.md`.
+- [x] Hoàn thiện `README.md`, `docs/demo-guide.md`, `docs/self-evaluation.md` và kiểm toán sạch repo (0 secret, 0 `.env`/`.venv`/`node_modules`).
