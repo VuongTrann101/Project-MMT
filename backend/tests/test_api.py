@@ -116,3 +116,23 @@ def test_cors_strict_origin(client: TestClient):
     bad_res = client.get("/health", headers={"Origin": "https://evil.example.com"})
     assert bad_res.status_code == 200
     assert "access-control-allow-origin" not in bad_res.headers
+
+
+def test_detect_video_invalid_magic_bytes(client: TestClient):
+    fake_mp4 = b"Not a real MP4 container header at all"
+    res = client.post(
+        "/api/detect/video",
+        files={"file": ("fake.mp4", fake_mp4, "video/mp4")},
+    )
+    assert res.status_code == 415
+
+
+def test_detect_video_exceeds_duration_limit(client: TestClient, tmp_path: Path):
+    # Create a 22s video (> 20s max_video_duration_sec) at low fps/res so generation is instant
+    long_mp4 = _make_sample_mp4(tmp_path, frames=44, fps=2.0)
+    res = client.post(
+        "/api/detect/video",
+        files={"file": ("too_long.mp4", long_mp4, "video/mp4")},
+    )
+    assert res.status_code == 400
+    assert "vượt quá giới hạn" in res.json()["detail"].lower()
