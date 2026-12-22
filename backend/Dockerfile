@@ -7,11 +7,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /export
 
-RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
+RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
     torch==2.6.0+cpu \
     torchvision==0.21.0+cpu \
     ultralytics==8.3.111 \
     onnx>=1.16.0 \
+    && pip uninstall -y opencv-python \
+    && pip install --no-cache-dir opencv-python-headless==4.11.0.86 \
     && python -c "from ultralytics import YOLO; YOLO('yolo11n.pt').export(format='onnx', imgsz=640, opset=17, simplify=False)"
 
 # Stage 2: Lightweight CPU runtime (~110MB RAM peak, fits safely in Render Free 512MB)
