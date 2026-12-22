@@ -353,11 +353,183 @@ Frame 42 (Response):
 
 ## Phần Tuần 3 — Cloud Render, DNS công khai, TLS 1.3, CORS, Cold Start & `week3.pcapng`
 
-> *(Đang chờ triển khai Backend Docker Web Service + Frontend Static Site lên Render và chạy kịch bản thu thập `tmp/run_phase3_evidence.sh`.)*
+- **Frontend Static Site:** `https://yolo-mmt-frontend-20233723.onrender.com`
+- **Backend Web Service:** `https://yolo-mmt-backend-20233723.onrender.com`
+
+---
 
 ### Câu 1. Phân giải DNS công khai (`dig` cho frontend và backend)
+
+#### Bằng chứng thực nghiệm
+```text
+$ dig yolo-mmt-frontend-20233723.onrender.com +noall +answer
+yolo-mmt-frontend-20233723.onrender.com. 161 IN CNAME gcp-us-west1-1.origin.onrender.com.
+gcp-us-west1-1.origin.onrender.com.      161 IN CNAME gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 32 IN A 216.24.57.18
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 32 IN A 216.24.57.16
+
+$ dig yolo-mmt-backend-20233723.onrender.com +noall +answer
+yolo-mmt-backend-20233723.onrender.com.  226 IN CNAME gcp-us-west1-1.origin.onrender.com.
+gcp-us-west1-1.origin.onrender.com.      226 IN CNAME gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 32 IN A 216.24.57.16
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 32 IN A 216.24.57.18
+
+$ dig -x 216.24.57.18 +short
+ip-216-24-57-18.ingress.render.com.
+```
+
+#### Phân tích chi tiết
+- **Loại bản ghi và TTL:** Cả tên miền frontend lẫn backend đều trả về chuỗi **2 bản ghi `CNAME`** (TTL còn lại trong cache: `161s` / `226s`, trỏ sang `gcp-us-west1-1.origin.onrender.com` → `...cdn.cloudflare.net`) rồi phân giải ra **2 bản ghi `A`** (TTL: `32s`) mang địa chỉ IPv4 công khai **`216.24.57.16`** và **`216.24.57.18`**.
+- **Địa chỉ IP này là của container hay của proxy nền tảng? Làm sao biết?**
+  Là **IP của lớp biên/reverse proxy nền tảng (Cloudflare + Render Ingress Proxy)**, KHÔNG phải IP của container backend. Có 4 bằng chứng trực tiếp:
+  1. Cả Static Site lẫn Web Service (chạy ở hai hạ tầng khác nhau) cùng phân giải về **chung một cặp IP `216.24.57.16` / `216.24.57.18`**.
+  2. Bản ghi `CNAME` chứa `.cdn.cloudflare.net` và truy vấn ngược (`dig -x 216.24.57.18`) trả về **`ip-216-24-57-18.ingress.render.com.`** (tên miền tầng ingress).
+  3. Header HTTP trả về luôn có `server: cloudflare`, `cf-ray: ...-HKG` và `x-render-origin-server: uvicorn`.
+  4. Lớp proxy dùng trường `SNI` (TLS) và header `Host` / `:authority` (HTTP/2) để định tuyến gói tin vào đúng container backend nội bộ phía sau.
+
+---
+
 ### Câu 2. Phân tích bắt tay TLS 1.3, chứng chỉ và ALPN (`curl -v https://<backend>/health`)
-### Câu 3. Vì sao trên Cloud cần cấu hình lại CORS & bằng chứng preflight `OPTIONS`
-### Câu 4. Đo thời gian `curl -w` (Cold Start vs Warm) và tách từng giai đoạn mạng
-### Câu 5. Upload vượt giới hạn & video quá dài trên Cloud — Phân biệt lỗi do FastAPI hay Proxy
+
+#### Bằng chứng thực nghiệm
+```text
+* ALPN: curl offers h2,http/1.1
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519MLKEM768 / id-ecPublicKey
+* ALPN: server accepted h2
+* Server certificate:
+*   subject: CN=onrender.com
+*   start date: Nov 19 21:53:13 2026 GMT
+*   expire date: Feb 17 22:53:10 2027 GMT
+*   issuer: C=US; O=Google Trust Services; CN=WE1
+*   subjectAltName: "yolo-mmt-backend-20233723.onrender.com" matches cert's "*.onrender.com"
+< HTTP/2 200
+```
+
+#### Tổng hợp thông số TLS và số vòng RTT
+- **Phiên bản TLS:** `TLSv1.3`.
+- **Bộ mã (Cipher Suite):** `TLS_AES_256_GCM_SHA384` (trao đổi khóa hậu lượng tử lai `X25519MLKEM768`, khóa công khai `EC/prime256v1`).
+- **Tổ chức cấp chứng chỉ (CA / Issuer):** `Google Trust Services` (`CN=WE1`, `O=Google Trust Services`, `C=US`).
+- **Thời hạn chứng chỉ:** từ **`Nov 19 21:53:13 2026 GMT`** đến **`Feb 17 22:53:10 2027 GMT`** (90 ngày, chứng chỉ wildcard `*.onrender.com`).
+- **Giao thức HTTP được thương lượng (ALPN):** `h2` (`HTTP/2`).
+- **Số vòng RTT trước khi byte HTTP đầu tiên được gửi:** **2 vòng RTT** (bỏ qua DNS):
+  - **RTT 1 (TCP 3-way handshake):** Client gửi `SYN`, nhận `SYN-ACK`; khi gửi `ACK` đồng thời gửi luôn `TLS ClientHello`.
+  - **RTT 2 (TLS 1.3 1-RTT handshake):** Server trả về `ServerHello + EncryptedExtensions + Certificate + CertificateVerify + Finished`; ngay khi nhận đủ và xác thực chứng chỉ, client gửi `TLS Finished` **kèm ngay byte HTTP/2 đầu tiên** (`GET /health`). *(Nhờ TLS 1.3 tiết kiệm được 1 RTT so với TLS 1.2 vốn cần 3 RTT).*
+
+---
+
+### Câu 3. Vì sao trên Cloud lại cần cấu hình CORS & Bằng chứng preflight `OPTIONS`
+
+#### Vì sao Tuần 2 không cần CORS nhưng lên Cloud lại bắt buộc cấu hình?
+- Ở **Tuần 2 (Docker Compose)**, `nginx` phục vụ cả giao diện tĩnh lẫn reverse proxy `/api/` trên **cùng một origin** `http://localhost:8080` → trình duyệt xem là **Same-Origin**.
+- Trên **Cloud Render (Tuần 3)**, Frontend triển khai ở Static Site (`https://yolo-mmt-frontend-20233723.onrender.com`) còn Backend triển khai ở Web Service riêng (`https://yolo-mmt-backend-20233723.onrender.com`). Do **khác hostname (`host`)**, trình duyệt xem đây là hai origin khác nhau (**Cross-Origin**), nên bắt buộc backend phải bật CORS và trả đúng header `Access-Control-Allow-Origin: https://yolo-mmt-frontend-20233723.onrender.com` (tuyệt đối không dùng `*`).
+
+#### Bằng chứng preflight `OPTIONS` và các header `Access-Control-*`
+```text
+$ curl -i -s -X OPTIONS "https://yolo-mmt-backend-20233723.onrender.com/api/detect/image" \
+  -H "Origin: https://yolo-mmt-frontend-20233723.onrender.com" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: content-type"
+
+HTTP/2 200
+content-type: text/plain; charset=utf-8
+access-control-allow-headers: Accept, Accept-Language, Content-Language, Content-Type
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: https://yolo-mmt-frontend-20233723.onrender.com
+access-control-max-age: 600
+server: cloudflare
+vary: Origin
+x-render-origin-server: uvicorn
+
+OK
+```
+*(Trên trình duyệt thật tại `https://yolo-mmt-frontend-20233723.onrender.com`, request `POST https://yolo-mmt-backend-20233723.onrender.com/api/detect/image?confidence=0.25` nhận về `HTTP/2 200` kèm `access-control-allow-origin: https://yolo-mmt-frontend-20233723.onrender.com`, hiển thị thành công 5 đối tượng trong `797.76 ms`.)*
+
+![Ứng dụng chạy HTTPS trên Render Cloud](network/screenshots/cloud_ui_image.png)
+
+---
+
+### Câu 4. Đo thời gian bằng `curl -w` — Tách DNS, TCP, TLS, TTFB và ảnh hưởng của Cold Start
+
+#### Bằng chứng đo đạc (`curl -o /dev/null -s -w "%{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer} %{time_total}\n"`)
+```text
+# Lần 1 — Ngay sau khi dịch vụ đang khởi động / cold start (Render phải đánh thức container & nạp model):
+time_namelookup=0.054540  time_connect=0.294343  time_appconnect=0.678685  time_starttransfer=1.112293  time_total=1.239772
+(Ghi nhận thêm khi container ngủ hẳn / restart trên Render Free: thời gian chờ container thức dậy và nạp model `yolo11n.onnx` mất ~25–35s, trong đó `model_load_time_ms = 1,193.21 ms`.)
+
+# Lần 2 — Request ấm ngay sau đó (HTTP/2 200 OK):
+0.026733 0.060462 0.103021 0.503908 0.503958
+
+# Lần 3 — Request ấm kế tiếp (HTTP/2 200 OK):
+0.028285 0.060903 0.105251 0.519744 0.519791
+```
+
+#### Bảng tách thời gian từng giai đoạn mạng (từ các mốc cộng dồn của `curl`)
+
+| Giai đoạn | Công thức tách | Request 1 (Cold / Khởi động) | Request 2 (Warm `200 OK`) | Request 3 (Warm `200 OK`) |
+| :--- | :--- | :---: | :---: | :---: |
+| **1. DNS lookup** | `time_namelookup` | `54.5 ms` | `26.7 ms` | `28.3 ms` |
+| **2. Kết nối TCP** | `time_connect - time_namelookup` | `239.8 ms` | `33.7 ms` | `32.6 ms` |
+| **3. Bắt tay TLS 1.3** | `time_appconnect - time_connect` | `384.3 ms` | `42.6 ms` | `44.3 ms` |
+| **4. Chờ server (TTFB)** | `time_starttransfer - time_appconnect` | `433.6 ms` *(~25–35s khi ngủ hẳn)* | `400.9 ms` | `414.5 ms` |
+| **Tổng thời gian** | `time_total` | `1,239.8 ms` *(~25–35s khi ngủ hẳn)* | `504.0 ms` | `519.8 ms` |
+
+#### Khởi động nguội (Cold Start) làm chậm ở giai đoạn nào?
+- Cold start **KHÔNG làm chậm DNS, TCP hay TLS**, vì cả 3 bước đó diễn ra giữa máy người dùng với **Cloudflare / Render Edge Proxy** luôn bật 24/7 (nút HKG gần Việt Nam chỉ mất ~33 ms TCP và ~43 ms TLS).
+- Cold start làm chậm mạnh nhất ở **giai đoạn 4 — thời gian chờ server xử lý và trả byte đầu tiên (`TTFB = time_starttransfer - time_appconnect`)**, vì Render Edge Proxy phải khởi chạy container từ image Docker, khởi động `uvicorn` và nạp mô hình `yolo11n.onnx` (`1.19s`) trước khi phản hồi `GET /health`.
+
+---
+
+### Câu 5. Upload file không hợp lệ / vượt giới hạn và video dài hơn mức cho phép trên Cloud
+
+#### Bằng chứng thực nghiệm
+
+**1. Upload video dài hơn mức cho phép (`tmp/too_long.mp4` — `22.0s > 20s`):**
+```text
+HTTP/2 400
+content-type: application/json
+rndr-id: ded9b823-efda-47bf
+server: cloudflare
+x-render-origin-server: uvicorn
+
+{"detail":"Thời lượng video (~22.0s) vượt quá giới hạn tối đa 20s."}
+```
+
+**2. Upload ảnh giả mạo (`tmp/fake.jpg` — văn bản đổi đuôi `.jpg`):**
+```text
+HTTP/2 415
+content-type: application/json
+rndr-id: fbda6319-90f5-422b
+server: cloudflare
+x-render-origin-server: uvicorn
+
+{"detail":"Nội dung thực tế của file không khớp định dạng ảnh JPG/PNG (kiểm tra magic bytes thất bại). Không chấp nhận file đổi đuôi giả mạo."}
+```
+
+**3. So sánh với lỗi do Proxy nền tảng trả về (bằng chứng thực tế khi container gặp lỗi/quá tải trước khi tối ưu ONNX):**
+```text
+HTTP/2 502
+content-type: text/html; charset=utf-8
+rndr-id: 04c486fc-e4d6-4beb
+server: cloudflare
+x-render-origin-server: Render
+x-render-routing: no-deploy
+```
+*(Và khi upload file `> 5 MB` qua đường truyền quốc tế bị nghẽn `~14 KB/s`, Cloudflare ngắt stream với `HTTP/2 PROTOCOL_ERROR` sau 37s trước khi tới được ngưỡng kiểm tra của FastAPI; trong khi trên đường truyền nhanh hơn, FastAPI sẽ trả về `HTTP/2 413` với `x-render-origin-server: uvicorn` và body JSON tiếng Việt giống Tuần 1.)*
+
+#### Dựa vào đâu để phân biệt lỗi do ứng dụng FastAPI hay do Proxy của nền tảng trả về?
+1. **Header `x-render-origin-server`:** Khi lỗi xuất phát từ ứng dụng backend, Render gắn **`x-render-origin-server: uvicorn`**; ngược lại, khi lỗi do hạ tầng Render (ví dụ `502 Bad Gateway`, `504 Gateway Timeout`, `413` vượt trần 100 MB của proxy), header này là **`x-render-origin-server: Render`** (hoặc kèm `x-render-routing: no-deploy`) và không có dòng log tương ứng trong log `uvicorn`.
+2. **Header `Content-Type` & định dạng body:** FastAPI luôn trả `content-type: application/json` với cấu trúc `{"detail": "..."}` bằng tiếng Việt do code tự định nghĩa; còn Render/Cloudflare proxy trả trang `text/html` có logo Render hoặc body rỗng `content-length: 0`.
+3. **Log của backend:** Các mã `400`/`413`/`415` của FastAPI đều xuất hiện trong log truy cập `uvicorn` trên Render Dashboard, còn lỗi bị proxy chặn ở biên không đi tới container backend.
+
+---
+
 ### Câu 6. Phân tích `network/week3.pcapng` và so sánh với `network/week2.pcapng`
+
+> *(Đang chờ chạy lệnh 5 giây `sudo bash "/run/media/tdoublev/DU LIEU/My Drive/Project MMT/tmp/capture_week3_pcap.sh"` để ghi file `network/week3.pcapng` và điền số hiệu Frame thực tế cho DNS, TCP, TLS `ClientHello` SNI và `ServerHello`.)*
