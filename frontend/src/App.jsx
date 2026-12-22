@@ -1,11 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  detectImage,
-  detectVideo,
-  fetchHealth,
-  getApiModeLabel,
-  resolveApiUrl,
-} from "./api.js";
+import { detectImage, detectVideo, fetchHealth, resolveApiUrl } from "./api.js";
 
 function formatBytes(bytes) {
   if (!bytes && bytes !== 0) return "—";
@@ -16,7 +10,11 @@ function formatBytes(bytes) {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("image");
-  const [health, setHealth] = useState({ state: "loading", data: null, error: null });
+  const [limits, setLimits] = useState({
+    max_image_size_mb: 5,
+    max_video_size_mb: 20,
+    max_video_duration_sec: 20,
+  });
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -32,25 +30,19 @@ export default function App() {
 
   const fileInputRef = useRef(null);
 
-  const loadHealth = async () => {
-    setHealth((prev) => ({ ...prev, state: "loading", error: null }));
-    try {
-      const data = await fetchHealth();
-      setHealth({ state: "ok", data, error: null });
-      if (data?.limits?.default_confidence) {
-        setConfidence(data.limits.default_confidence);
-      }
-    } catch (err) {
-      setHealth({
-        state: "error",
-        data: null,
-        error: err.message || "Không thể kết nối backend",
-      });
-    }
-  };
-
   useEffect(() => {
-    loadHealth();
+    fetchHealth()
+      .then((data) => {
+        if (data?.limits) {
+          setLimits(data.limits);
+          if (data.limits.default_confidence) {
+            setConfidence(data.limits.default_confidence);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep default client limits if backend is waking up
+      });
   }, []);
 
   useEffect(() => {
@@ -107,7 +99,7 @@ export default function App() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFile) {
-      setErrorMsg("Vui lòng chọn một file trước khi gửi yêu cầu nhận diện.");
+      setErrorMsg("Vui lòng chọn một file trước khi phát hiện.");
       return;
     }
 
@@ -125,64 +117,18 @@ export default function App() {
         setVideoResult(res);
       }
     } catch (err) {
-      const prefix = err.status ? `Lỗi HTTP ${err.status}: ` : "Lỗi kết nối mạng / CORS: ";
+      const prefix = err.status ? `Lỗi HTTP ${err.status}: ` : "Lỗi kết nối: ";
       setErrorMsg(`${prefix}${err.message}`);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const limits = health.data?.limits || {
-    max_image_size_mb: 5,
-    max_video_size_mb: 10,
-    max_video_duration_sec: 10,
-    max_video_dim: 640,
-  };
-
   return (
     <div className="page">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-badge">MMT</span>
-          <div>
-            <h1>YOLO Object Detection</h1>
-            <p className="subtitle">
-              Ứng dụng web phát hiện đối tượng — Từ Code đến Cloud (FastAPI + Ultralytics YOLO)
-            </p>
-          </div>
-        </div>
-
-        <div className="health-box">
-          <span className={`status-pill status-${health.state}`}>
-            <span className="status-dot" />
-            {health.state === "ok" && `Backend OK · ${health.data?.model}`}
-            {health.state === "loading" && "Đang kiểm tra /health..."}
-            {health.state === "error" && "Backend chưa phản hồi"}
-          </span>
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={loadHealth}
-            title="Kiểm tra lại GET /health"
-          >
-            Kiểm tra lại
-          </button>
-        </div>
+        <h1>YOLO Object Detection</h1>
       </header>
-
-      <section className="info-strip">
-        <div>
-          <span className="label">Endpoint API:</span>{" "}
-          <code>{getApiModeLabel()}</code>
-        </div>
-        <div>
-          <span className="label">Giới hạn Ảnh:</span> JPG/PNG ≤ {limits.max_image_size_mb} MB
-        </div>
-        <div>
-          <span className="label">Giới hạn Video:</span> MP4 ≤ {limits.max_video_size_mb} MB · ≤{" "}
-          {limits.max_video_duration_sec}s · tối đa {limits.max_video_dim}px
-        </div>
-      </section>
 
       <main className="main-grid">
         <section className="card">
@@ -194,7 +140,7 @@ export default function App() {
               className={`tab ${activeTab === "image" ? "active" : ""}`}
               onClick={() => handleTabChange("image")}
             >
-              Phát hiện Ảnh (JPG / PNG)
+              Ảnh (JPG / PNG)
             </button>
             <button
               type="button"
@@ -203,7 +149,7 @@ export default function App() {
               className={`tab ${activeTab === "video" ? "active" : ""}`}
               onClick={() => handleTabChange("video")}
             >
-              Phát hiện Video ngắn (MP4)
+              Video (MP4 ≤ {limits.max_video_duration_sec}s)
             </button>
           </div>
 
@@ -227,30 +173,30 @@ export default function App() {
               />
               <div className="dropzone-title">
                 {selectedFile
-                  ? `Đã chọn: ${selectedFile.name}`
+                  ? selectedFile.name
                   : activeTab === "image"
-                    ? "Kéo thả ảnh vào đây hoặc bấm để chọn file"
-                    : "Kéo thả video MP4 ngắn vào đây hoặc bấm để chọn file"}
+                    ? "Kéo thả hoặc chọn ảnh"
+                    : "Kéo thả hoặc chọn video MP4"}
               </div>
               <div className="dropzone-hint">
                 {selectedFile
-                  ? `Dung lượng: ${formatBytes(selectedFile.size)} · Loại: ${selectedFile.type || "không rõ"}`
+                  ? formatBytes(selectedFile.size)
                   : activeTab === "image"
-                    ? `Hỗ trợ JPG, JPEG, PNG (tối đa ${limits.max_image_size_mb} MB)`
-                    : `Hỗ trợ MP4 ngắn ≤ ${limits.max_video_duration_sec}s (tối đa ${limits.max_video_size_mb} MB)`}
+                    ? `JPG, JPEG, PNG · tối đa ${limits.max_image_size_mb} MB`
+                    : `MP4 ≤ ${limits.max_video_duration_sec}s · tối đa ${limits.max_video_size_mb} MB`}
               </div>
             </div>
 
             {previewUrl && (
               <div className="preview-box">
                 <div className="preview-header">
-                  <span>Xem trước đầu vào</span>
+                  <span>Xem trước</span>
                   <button type="button" className="btn-link" onClick={resetSelection}>
-                    Xóa chọn
+                    Xóa
                   </button>
                 </div>
                 {activeTab === "image" ? (
-                  <img src={previewUrl} alt="Xem trước ảnh gốc" className="media-preview" />
+                  <img src={previewUrl} alt="Xem trước ảnh" className="media-preview" />
                 ) : (
                   <video src={previewUrl} controls className="media-preview" />
                 )}
@@ -259,8 +205,7 @@ export default function App() {
 
             <div className="control-row">
               <label htmlFor="conf-slider" className="control-label">
-                Ngưỡng độ tin cậy (Confidence): <strong>{(confidence * 100).toFixed(0)}%</strong> (
-                {confidence.toFixed(2)})
+                Độ tin cậy tối thiểu: <strong>{(confidence * 100).toFixed(0)}%</strong>
               </label>
               <input
                 id="conf-slider"
@@ -271,11 +216,6 @@ export default function App() {
                 value={confidence}
                 onChange={(e) => setConfidence(parseFloat(e.target.value))}
               />
-              <div className="range-scale">
-                <span>0.05 (nhạy hơn)</span>
-                <span>0.50</span>
-                <span>0.95 (chặt hơn)</span>
-              </div>
             </div>
 
             <button
@@ -283,27 +223,19 @@ export default function App() {
               className="btn-primary"
               disabled={isLoading || !selectedFile}
             >
-              {isLoading
-                ? `Đang xử lý bằng YOLO... (${elapsedSec}s)`
-                : activeTab === "image"
-                  ? "Phát hiện đối tượng trong ảnh"
-                  : "Phát hiện đối tượng trong video"}
-            </button>
-
-            {isLoading && (
-              <div className="loading-note">
-                <span className="spinner" />
-                <span>
-                  Đang gửi request HTTP POST tới backend và chạy suy luận trên CPU. Trên gói Cloud miễn phí,
-                  request đầu tiên sau khi nghỉ có thể mất 30–60 giây để khởi động nguội (cold start).
+              {isLoading ? (
+                <span className="btn-loading">
+                  <span className="spinner" />
+                  Đang xử lý... ({elapsedSec}s)
                 </span>
-              </div>
-            )}
+              ) : (
+                "Phát hiện đối tượng"
+              )}
+            </button>
 
             {errorMsg && (
               <div className="alert-error" role="alert">
-                <strong>Không thể xử lý yêu cầu</strong>
-                <p>{errorMsg}</p>
+                {errorMsg}
               </div>
             )}
           </form>
@@ -311,14 +243,14 @@ export default function App() {
 
         <section className="card">
           <div className="result-header">
-            <h2>Kết quả phát hiện</h2>
+            <h2>Kết quả</h2>
             {imageResult && (
               <a
                 href={imageResult.annotated_image}
                 download={`yolo_${imageResult.filename}`}
                 className="btn-secondary"
               >
-                Tải ảnh đã vẽ khung
+                Tải ảnh
               </a>
             )}
             {videoResult && (
@@ -326,18 +258,14 @@ export default function App() {
                 href={resolveApiUrl(videoResult.download_url)}
                 className="btn-secondary"
               >
-                Tải video MP4 kết quả
+                Tải video
               </a>
             )}
           </div>
 
           {!imageResult && !videoResult && (
             <div className="empty-state">
-              <p>Chưa có kết quả.</p>
-              <span>
-                Chọn một ảnh JPG/PNG hoặc video ngắn MP4 ở cột bên trái rồi nhấn nút phát hiện để xem khung
-                bao, độ tin cậy và thời gian xử lý thực tế.
-              </span>
+              Chọn ảnh hoặc video rồi nhấn <strong>Phát hiện đối tượng</strong>.
             </div>
           )}
 
@@ -345,28 +273,24 @@ export default function App() {
             <div className="result-content">
               <div className="stats-grid">
                 <div className="stat-card">
-                  <span className="stat-label">Tổng đối tượng</span>
+                  <span className="stat-label">Đối tượng</span>
                   <span className="stat-value">{imageResult.total_objects}</span>
                 </div>
                 <div className="stat-card">
-                  <span className="stat-label">Thời gian YOLO</span>
+                  <span className="stat-label">Thời gian xử lý</span>
                   <span className="stat-value">{imageResult.processing_time_ms} ms</span>
                 </div>
                 <div className="stat-card">
-                  <span className="stat-label">Kích thước ảnh</span>
+                  <span className="stat-label">Kích thước</span>
                   <span className="stat-value">
                     {imageResult.width}×{imageResult.height}
                   </span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-label">Mô hình</span>
-                  <span className="stat-value">{imageResult.model}</span>
                 </div>
               </div>
 
               <img
                 src={imageResult.annotated_image}
-                alt="Ảnh đã vẽ khung đối tượng"
+                alt="Kết quả phát hiện"
                 className="media-result"
               />
 
@@ -385,16 +309,16 @@ export default function App() {
                   <thead>
                     <tr>
                       <th>#</th>
-                      <th>Lớp đối tượng</th>
+                      <th>Lớp</th>
                       <th>Độ tin cậy</th>
-                      <th>Tọa độ khung [x1, y1, x2, y2]</th>
+                      <th>Khung [x1, y1, x2, y2]</th>
                     </tr>
                   </thead>
                   <tbody>
                     {imageResult.detections.length === 0 ? (
                       <tr>
                         <td colSpan="4" className="td-empty">
-                          Không phát hiện đối tượng nào vượt ngưỡng {imageResult.confidence_threshold}.
+                          Không phát hiện đối tượng nào.
                         </td>
                       </tr>
                     ) : (
@@ -425,19 +349,13 @@ export default function App() {
                   <span className="stat-value">{videoResult.duration_sec}s</span>
                 </div>
                 <div className="stat-card">
-                  <span className="stat-label">Khung đã xử lý</span>
+                  <span className="stat-label">Khung hình</span>
                   <span className="stat-value">{videoResult.processed_frames}</span>
                 </div>
                 <div className="stat-card">
-                  <span className="stat-label">Thời gian YOLO</span>
+                  <span className="stat-label">Thời gian xử lý</span>
                   <span className="stat-value">
                     {(videoResult.processing_time_ms / 1000).toFixed(2)}s
-                  </span>
-                </div>
-                <div className="stat-card">
-                  <span className="stat-label">Đầu ra</span>
-                  <span className="stat-value">
-                    {videoResult.output_resolution} @ {videoResult.output_fps}fps
                   </span>
                 </div>
               </div>
@@ -453,10 +371,10 @@ export default function App() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Lớp đối tượng</th>
-                      <th>Tổng lượt phát hiện</th>
-                      <th>Số khung xuất hiện</th>
-                      <th>Tối đa / khung</th>
+                      <th>Lớp</th>
+                      <th>Tổng lượt</th>
+                      <th>Số khung</th>
+                      <th>Tối đa/khung</th>
                       <th>Độ tin cậy TB</th>
                     </tr>
                   </thead>
@@ -464,7 +382,7 @@ export default function App() {
                     {videoResult.summary_by_class.length === 0 ? (
                       <tr>
                         <td colSpan="5" className="td-empty">
-                          Không phát hiện đối tượng nào trong video ở ngưỡng {videoResult.confidence_threshold}.
+                          Không phát hiện đối tượng nào.
                         </td>
                       </tr>
                     ) : (
@@ -483,18 +401,8 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
-              <p className="expire-note">
-                File video tạm trên server sẽ tự động dọn sau {videoResult.expires_in_sec} giây.
-              </p>
             </div>
           )}
-
-          <div className="disclaimer-box">
-            <strong>Lưu ý về độ tin cậy và giới hạn mô hình:</strong> Kết quả nhận diện từ mô hình YOLO nano
-            (huấn luyện sẵn trên tập COCO 80 lớp, chạy CPU) mang tính xác suất, có thể bỏ sót vật thể nhỏ/mờ
-            hoặc nhận diện nhầm. Luôn kiểm tra chỉ số độ tin cậy đi kèm; video bị giới hạn thời lượng và độ phân
-            giải để tránh quá tải RAM/timeout trên cloud miễn phí.
-          </div>
         </section>
       </main>
     </div>

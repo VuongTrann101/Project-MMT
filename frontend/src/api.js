@@ -6,13 +6,6 @@ export function resolveApiUrl(path) {
   return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-export function getApiModeLabel() {
-  if (!API_BASE) {
-    return "Same-Origin (/api via Reverse Proxy)";
-  }
-  return API_BASE;
-}
-
 async function parseErrorResponse(res) {
   let detail = `HTTP ${res.status} ${res.statusText}`;
   try {
