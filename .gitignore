@@ -28,6 +28,7 @@ backend/runs/
 *.onnx
 *_raw.pcapng
 *.pcap
+*_Template.docx
 
 # OS & editor files
 .DS_Store
