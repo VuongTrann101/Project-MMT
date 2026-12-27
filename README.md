@@ -92,7 +92,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 ALLOWED_ORIGINS=http://localhost:5173 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Chạy bộ test tự động (`6 test cases`):
+Chạy bộ test tự động (`8 test cases`):
 ```bash
 cd backend
 .venv/bin/pytest -v
@@ -209,9 +209,11 @@ docker compose down --rmi local --volumes
 
 ---
 
-## Tài liệu phân tích mạng & Tự đánh giá
+## Tài liệu báo cáo, kết quả nhận diện & phân tích mạng
 
-- **15 câu hỏi mạng kèm bằng chứng:** [NETWORK.md](NETWORK.md)
+- **Báo cáo kỹ thuật Word (32 trang A4):** [docs/Bao_cao_Project_MMT.docx](docs/Bao_cao_Project_MMT.docx)
+- **Tổng hợp hình ảnh & video kết quả phát hiện:** [docs/detection-results.md](docs/detection-results.md) (chứa ảnh kết quả và video H.264 [docs/results/video_yolo_detected.mp4](docs/results/video_yolo_detected.mp4))
+- **15 câu hỏi mạng kèm output thực nghiệm:** [NETWORK.md](NETWORK.md)
 - **File bắt gói đã lọc:** `network/week2.pcapng` và `network/week3.pcapng` (ảnh upload mang MSSV `20233723_test.jpg`)
 - **Phần tự đánh giá cá nhân:** [docs/self-evaluation.md](docs/self-evaluation.md)
 - **Kịch bản demo 10 phút:** [docs/demo-guide.md](docs/demo-guide.md)
