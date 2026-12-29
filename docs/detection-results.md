@@ -44,7 +44,7 @@ Tài liệu này tổng hợp riêng các tệp ảnh và video đầu ra sau kh
 
 ## <span style="color:#3b82f6">3. Danh mục tệp kết quả lưu trong thư mục `docs/`</span>
 
-– [docs/Bao_cao_Project_MMT.docx](Bao_cao_Project_MMT.docx): Báo cáo kỹ thuật hoàn chỉnh (`32` trang A4, `4.5 MB`).
+– [docs/YOLO_Object_Detection_20233723.docx](YOLO_Object_Detection_20233723.docx): Báo cáo kỹ thuật hoàn chỉnh (`34` trang A4, `7.2 MB`).
 – [docs/detection-results.md](detection-results.md): Tệp tổng hợp kết quả nhận diện ảnh và video (tệp hiện tại).
 – [docs/results/20233723_test_detected.jpg](results/20233723_test_detected.jpg): Ảnh kết quả nhận diện `20233723_test.jpg` (`271 KB`).
 – [docs/results/vietnam_street_detected.jpg](results/vietnam_street_detected.jpg): Ảnh kết quả nhận diện `vietnam_street.jpg` (`394 KB`).

@@ -211,7 +211,7 @@ docker compose down --rmi local --volumes
 
 ## Tài liệu báo cáo, kết quả nhận diện & phân tích mạng
 
-- **Báo cáo kỹ thuật Word (32 trang A4):** [docs/Bao_cao_Project_MMT.docx](docs/Bao_cao_Project_MMT.docx)
+- **Báo cáo kỹ thuật Word (34 trang A4):** [docs/YOLO_Object_Detection_20233723.docx](docs/YOLO_Object_Detection_20233723.docx)
 - **Tổng hợp hình ảnh & video kết quả phát hiện:** [docs/detection-results.md](docs/detection-results.md) (chứa ảnh kết quả và video H.264 [docs/results/video_yolo_detected.mp4](docs/results/video_yolo_detected.mp4))
 - **15 câu hỏi mạng kèm output thực nghiệm:** [NETWORK.md](NETWORK.md)
 - **File bắt gói đã lọc:** `network/week2.pcapng` và `network/week3.pcapng` (ảnh upload mang MSSV `20233723_test.jpg`)
