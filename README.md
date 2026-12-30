@@ -1,4 +1,4 @@
-# Ứng dụng Web Phát hiện Đối tượng YOLO — Từ Code đến Cloud
+# Ứng dụng Web Phát hiện Đối tượng YOLO
 
 Mini project học phần **Mạng máy tính** (Giảng viên: **TS. Phùng Kiều Hà**): xây dựng ứng dụng web phát hiện đối tượng trong ảnh và video ngắn bằng **Ultralytics YOLO (`yolo11n.pt`)**, đóng gói bằng **Docker Compose + nginx reverse proxy**, triển khai HTTPS lên **Render**, và phân tích đầy đủ đường đi gói tin qua các tầng mạng (DNS, TCP, TLS 1.3, HTTP, CORS, NAT/PAT).
 
@@ -6,7 +6,6 @@ Mini project học phần **Mạng máy tính** (Giảng viên: **TS. Phùng Ki�
 
 - **Họ và tên:** Trần Văn Vượng
 - **Mã số sinh viên (MSSV):** `20233723`
-- **Repository GitHub:** `https://github.com/VuongTrann101/Project-MMT` (nhánh chính: `main`)
 
 ## Liên kết triển khai Cloud (Render)
 
