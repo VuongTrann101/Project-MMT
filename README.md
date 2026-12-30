@@ -77,7 +77,7 @@ Backend `FastAPI` nạp mô hình `yolo11n.pt` **đúng 1 lần duy nhất** khi
 
 ---
 
-## Hướng dẫn chạy cục bộ (Tuần 1)
+## Hướng dẫn chạy cục bộ
 
 ### Yêu cầu môi trường
 - Python `3.11` (khuyến nghị dùng `uv` trên Ubuntu 26.04 do Python hệ thống là 3.14)
@@ -108,7 +108,7 @@ Mở trình duyệt tại `http://localhost:5173` (và tài liệu API tại `ht
 
 ---
 
-## Hướng dẫn chạy bằng Docker Compose (Tuần 2)
+## Hướng dẫn chạy bằng Docker Compose
 
 Một người mới chỉ cần cài Docker + Docker Compose và chạy **đúng 1 lệnh** tại thư mục gốc repo (không cần cài Python hay Node.js trên máy):
 
@@ -140,7 +140,7 @@ docker compose down --rmi local --volumes
 
 ---
 
-## Hướng dẫn triển khai Cloud trên Render (Tuần 3)
+## Hướng dẫn triển khai Cloud trên Render
 
 ### 1. Triển khai Backend (Render Web Service — Docker)
 1. Trên Render Dashboard chọn **New + → Web Service** → kết nối repo `VuongTrann101/Project-MMT`.
@@ -182,48 +182,3 @@ docker compose down --rmi local --volumes
   git push origin main
   ```
   Render tự động phát hiện commit revert mới trên nhánh `main` và triển khai lại bản ổn định.
-
----
-
-## Ảnh chụp màn hình ứng dụng
-
-### Nhận diện ảnh (`20233723_test.jpg` — 5 đối tượng, `66.25 ms`)
-![Kết quả nhận diện ảnh](network/screenshots/ui_image_result.png)
-
-### Nhận diện video ngắn (`20233723_short.mp4` — 3s, 45 khung hình, `2.26s`)
-![Kết quả nhận diện video](network/screenshots/ui_video_result.png)
-
-### Ứng dụng chạy công khai HTTPS trên Render Cloud (`20233723_test.jpg` — `797.76 ms`)
-![Kết quả nhận diện trực tiếp trên Render Cloud](network/screenshots/cloud_ui_image.png)
-
-### Tài liệu OpenAPI (`/docs`)
-![Trang tài liệu FastAPI OpenAPI](network/screenshots/openapi_docs.png)
-
----
-
-## Hướng cải tiến trong tương lai
-
-1. **Xuất mô hình sang ONNX Runtime (`yolo11n.onnx`) hoặc lượng tử hóa INT8:** Giảm mức tiêu thụ RAM và tăng tốc độ suy luận trên môi trường chỉ có CPU.
-2. **Xử lý video bất đồng bộ (WebSocket / Job Status):** Tránh giữ kết nối HTTP POST dài dễ chạm ngưỡng timeout của reverse proxy khi xử lý video độ phân giải cao.
-3. **Cache tĩnh kết hợp CDN & nén ảnh đầu vào ở trình duyệt:** Giảm kích thước upload (giảm đáng kể thời gian truyền trên đường lên băng thông thấp `10 Mb/s`).
-
----
-
-## Tài liệu báo cáo, kết quả nhận diện & phân tích mạng
-
-- **Báo cáo kỹ thuật Word (34 trang A4):** [docs/YOLO_Object_Detection_20233723.docx](docs/YOLO_Object_Detection_20233723.docx)
-- **Tổng hợp hình ảnh & video kết quả phát hiện:** [docs/detection-results.md](docs/detection-results.md) (chứa ảnh kết quả và video H.264 [docs/results/video_yolo_detected.mp4](docs/results/video_yolo_detected.mp4))
-- **15 câu hỏi mạng kèm output thực nghiệm:** [NETWORK.md](NETWORK.md)
-- **File bắt gói đã lọc:** `network/week2.pcapng` và `network/week3.pcapng` (ảnh upload mang MSSV `20233723_test.jpg`)
-- **Phần tự đánh giá cá nhân:** [docs/self-evaluation.md](docs/self-evaluation.md)
-- **Kịch bản demo 10 phút:** [docs/demo-guide.md](docs/demo-guide.md)
-
----
-
-## Tuyên bố sử dụng công cụ AI (AI Usage Disclosure)
-
-Trong quá trình thực hiện mini project, sinh viên có sử dụng công cụ AI hỗ trợ lập trình (**Google Antigravity / Gemini**) cho các công việc:
-- Thiết kế cấu trúc mã nguồn `FastAPI`, `React + Vite`, `Dockerfile`, `nginx.conf`, `compose.yaml` và bộ test `pytest`.
-- Gợi ý các lệnh kiểm chứng mạng (`curl`, `ss`, `dig`, `iptables`, `tcpdump`, `tshark`) và rà soát trình bày tài liệu (`README.md`, `NETWORK.md`).
-
-Toàn bộ mã nguồn đã được sinh viên kiểm thử trực tiếp trên máy thật, tự thu thập dữ liệu đo đạc/bắt gói mạng mang MSSV `20233723`, kiểm tra từng hành vi HTTP/CORS/Docker/Cloud và nắm vững cơ chế để trực tiếp giải thích trong buổi demo 10 phút.
